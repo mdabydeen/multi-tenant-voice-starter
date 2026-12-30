@@ -258,6 +258,8 @@ describe('setup and unattributed events', () => {
     const item = body.items.find((i: { key: string }) => i.key === 'webhook');
     assert.equal(item.state, 'blocked');
     assert.match(item.detail, /not inheritable/);
+    assert.match(item.detail, /deletes this webhook .* new signing secret, so update SENT_DM_WEBHOOK_SECRET and restart the app/);
+    assert.equal(item.next, 'npm run setup:webhook -- https://voice.example.com --force');
   });
 
   test('a webhook for call events that is inheritable and active is done', async () => {
@@ -270,7 +272,10 @@ describe('setup and unattributed events', () => {
     app.sent.webhooks.push({ id: 'wh', url: 'https://voice.example.com/webhooks/sent', eventTypes: ['call'], inheritable: true, active: false });
     assert.equal((await call('/api/operator/setup/refresh', { body: {} })).body.items[3].state, 'blocked');
     app.sent.webhooks[0] = { id: 'wh', url: 'https://voice.example.com/webhooks/sent', eventTypes: ['message'], inheritable: true, active: true };
-    assert.match((await call('/api/operator/setup/refresh', { body: {} })).body.items[3].detail, /call event type/);
+    const item = (await call('/api/operator/setup/refresh', { body: {} })).body.items[3];
+    assert.match(item.detail, /call event type/);
+    assert.match(item.detail, /deletes this webhook .* new signing secret, so update SENT_DM_WEBHOOK_SECRET and restart the app/);
+    assert.equal(item.next, 'npm run setup:webhook -- https://voice.example.com --force');
   });
 
   test('without a public address setup is blocked and says what to set', async () => {

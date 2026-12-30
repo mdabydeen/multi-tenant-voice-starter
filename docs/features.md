@@ -84,7 +84,7 @@ The tenant page has a panel that places real calls as the tenant's number from t
 
 ## Platform setup
 
-`/operator/setup` checks what must be true before the first tenant: the key, the public address, the webhook secret, and that Sent holds a webhook for `<address>/webhooks/sent` that subscribes to `call` events, is active and is inheritable. A webhook that is not inheritable receives only the organization's own events and none of the tenants' calls, so the page marks it blocked. `npm run setup:webhook -- https://your-address` registers the webhook and prints its signing secret once.
+`/operator/setup` checks what must be true before the first tenant: the key, the public address, the webhook secret, and that Sent holds a webhook for `<address>/webhooks/sent` that subscribes to `call` events, is active and is inheritable. A webhook that is not inheritable receives only the organization's own events and none of the tenants' calls, so the page marks it blocked. `npm run setup:webhook -- https://your-address` registers the webhook and prints its signing secret once. For a webhook that is not inheritable or does not subscribe to `call` events, the page gives the same command with `--force`, which deletes the webhook, creates a new one and prints a new signing secret. The old secret stops matching, so update `SENT_DM_WEBHOOK_SECRET` and restart the app.
 
 ## Trying the app offline
 
