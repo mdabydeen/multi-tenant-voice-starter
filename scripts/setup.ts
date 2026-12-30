@@ -78,24 +78,32 @@ export interface Args {
   url: string | undefined;
   force: boolean;
   writeEnv: boolean;
+  help: boolean;
+  unknown: string[];
 }
 
+const KNOWN_FLAGS = new Set(['--force', '--write-env', '--help', '-h']);
+
 export function parseArgs(argv: string[]): Args {
-  const positional = argv.filter((arg) => !arg.startsWith('--'));
+  const positional = argv.filter((arg) => !arg.startsWith('-'));
+  const unknown = argv.filter((arg) => arg.startsWith('-') && !KNOWN_FLAGS.has(arg));
   return {
     command: positional[0],
     url: positional[1],
     force: argv.includes('--force'),
     writeEnv: argv.includes('--write-env'),
+    help: argv.includes('--help') || argv.includes('-h'),
+    unknown,
   };
 }
 
 export const USAGE = `Usage:
-  npm run setup:webhook -- <public-url> [--force] [--write-env]
+  npm run setup:webhook -- <public-url> [--force] [--write-env] [--help]
 
   <public-url>  The public address of this app, for example https://platform.example.com
   --force       Replace an existing webhook for the same address
-  --write-env   Also save the signing secret to .env as SENT_DM_WEBHOOK_SECRET`;
+  --write-env   Also save the signing secret to .env as SENT_DM_WEBHOOK_SECRET
+  --help        Show this help message`;
 
 export interface RunDeps {
   createClient?: (apiKey: string) => WebhookClient;
@@ -110,6 +118,16 @@ export async function run(argv: string[], env: Record<string, string | undefined
   const createClient = deps.createClient ?? ((apiKey: string) => new SentDm({ apiKey }) as unknown as WebhookClient);
   const args = parseArgs(argv);
 
+  if (args.help) {
+    log(USAGE);
+    return 0;
+  }
+  if (args.unknown.length > 0) {
+    error(`Unknown option ${args.unknown.join(', ')}.`);
+    error('');
+    error(USAGE);
+    return 1;
+  }
   if (args.command !== 'webhook' || !args.url) {
     error(USAGE);
     return 1;

@@ -71,8 +71,35 @@ describe('webhookEndpoint', () => {
 
 describe('parseArgs', () => {
   test('reads the command, the address and the flags in any order', () => {
-    assert.deepEqual(parseArgs(['webhook', '--force', URL_BASE, '--write-env']), { command: 'webhook', url: URL_BASE, force: true, writeEnv: true });
-    assert.deepEqual(parseArgs(['webhook', URL_BASE]), { command: 'webhook', url: URL_BASE, force: false, writeEnv: false });
+    assert.deepEqual(parseArgs(['webhook', '--force', URL_BASE, '--write-env']), {
+      command: 'webhook',
+      url: URL_BASE,
+      force: true,
+      writeEnv: true,
+      help: false,
+      unknown: [],
+    });
+    assert.deepEqual(parseArgs(['webhook', URL_BASE]), {
+      command: 'webhook',
+      url: URL_BASE,
+      force: false,
+      writeEnv: false,
+      help: false,
+      unknown: [],
+    });
+  });
+
+  test('collects misspelled and unknown options and recognizes help flags', () => {
+    assert.deepEqual(parseArgs(['webhook', URL_BASE, '--forse', '--write_env', '-f']), {
+      command: 'webhook',
+      url: URL_BASE,
+      force: false,
+      writeEnv: false,
+      help: false,
+      unknown: ['--forse', '--write_env', '-f'],
+    });
+    assert.equal(parseArgs(['webhook', '--help']).help, true);
+    assert.equal(parseArgs(['webhook', '-h']).help, true);
   });
 });
 
@@ -185,5 +212,57 @@ describe('run', () => {
     const second = capture();
     assert.equal(await run(['webhook', URL_BASE, '--force'], { SENT_DM_API_KEY: API_KEY }, { ...second.deps, createClient: () => fakeClient(existing).client }), 0);
     assert.match(second.out.join('\n'), /Replaced 1 existing webhook/);
+  });
+
+  test('rejects an unknown option before reading the API key or calling Sent', async () => {
+    const { out, err, deps } = capture();
+    let factoryCalls = 0;
+    const fake = fakeClient();
+    const code = await run(['webhook', URL_BASE, '--write_env'], { SENT_DM_API_KEY: API_KEY }, {
+      ...deps,
+      createClient: () => {
+        factoryCalls++;
+        return fake.client;
+      },
+    });
+    assert.equal(code, 1);
+    assert.equal(factoryCalls, 0);
+    assert.deepEqual(fake.created, []);
+    assert.deepEqual(out, []);
+    assert.match(err.join('\n'), /Unknown option --write_env\./);
+    assert.match(err.join('\n'), /Usage/);
+  });
+
+  test('lists multiple unknown options separated by a comma and a space', async () => {
+    const { err, deps } = capture();
+    let factoryCalls = 0;
+    const code = await run(['webhook', URL_BASE, '--forse', '--write_env'], {}, {
+      ...deps,
+      createClient: () => {
+        factoryCalls++;
+        return fakeClient().client;
+      },
+    });
+    assert.equal(code, 1);
+    assert.equal(factoryCalls, 0);
+    assert.match(err.join('\n'), /Unknown option --forse, --write_env\./);
+  });
+
+  test('prints the usage and exits 0 for --help and -h without calling Sent', async () => {
+    for (const flag of ['--help', '-h']) {
+      const { out, err, deps } = capture();
+      let factoryCalls = 0;
+      const code = await run(['webhook', flag], {}, {
+        ...deps,
+        createClient: () => {
+          factoryCalls++;
+          return fakeClient().client;
+        },
+      });
+      assert.equal(code, 0);
+      assert.equal(factoryCalls, 0);
+      assert.match(out.join('\n'), /Usage/);
+      assert.deepEqual(err, []);
+    }
   });
 });
