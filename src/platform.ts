@@ -16,13 +16,15 @@ export function createPlatformSetup(deps: { sent: Sent; config: Config; now: () 
     if (!config.publicBaseUrl) return { key: 'webhook', label, state: 'pending', detail: 'Needs PUBLIC_BASE_URL first.', next: null };
     const url = webhookUrlFor(config.publicBaseUrl);
     const command = `npm run setup:webhook -- ${config.publicBaseUrl}`;
+    // Without --force the command refuses an address that already has a webhook.
+    const replace = `${command} --force`;
     try {
       const found = (await sent.organization.listWebhooks()).find((webhook) => webhook.url === url);
       if (!found) return { key: 'webhook', label, state: 'pending', detail: `Sent holds no webhook for ${url}.`, next: command };
       if (!found.active) return { key: 'webhook', label, state: 'blocked', detail: 'The webhook is turned off. Sent turns a webhook off when its deliveries keep failing. Turn it on in the Sent dashboard.', next: null };
-      if (!found.eventTypes.includes('call')) return { key: 'webhook', label, state: 'blocked', detail: 'The webhook does not subscribe to the call event type.', next: command };
+      if (!found.eventTypes.includes('call')) return { key: 'webhook', label, state: 'blocked', detail: 'The webhook does not subscribe to the call event type.', next: replace };
       if (!found.inheritable) {
-        return { key: 'webhook', label, state: 'blocked', detail: 'The webhook is not inheritable, so it receives only the organization\'s own events and none of the tenants\' calls.', next: command };
+        return { key: 'webhook', label, state: 'blocked', detail: 'The webhook is not inheritable, so it receives only the organization\'s own events and none of the tenants\' calls.', next: replace };
       }
       return { key: 'webhook', label, state: 'done', detail: `Sent delivers call events of every sender profile to ${url}.`, next: null };
     } catch (err) {
